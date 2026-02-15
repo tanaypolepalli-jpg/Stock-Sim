@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stock AI Tutor</title>
+<style>
+  body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f0f2f5; }
+  header { background:#0d1b2a; color:white; padding:10px; text-align:center; }
+  #stocks { display:flex; flex-wrap:wrap; padding:10px; gap:10px; }
+  .stock-card { background:white; padding:10px; border-radius:5px; width:150px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+  #chart { max-width:800px; margin:20px auto; background:white; padding:10px; border-radius:5px; }
+  #ai-tutor { max-width:800px; margin:20px auto; background:white; padding:10px; border-radius:5px; }
+  #ai-tutor textarea { width:100%; height:50px; }
+  #ai-tutor button { margin-top:5px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Stock AI Tutor</h1>
+</header>
+
+<div id="stocks"></div>
+
+<div id="chart">
+  <canvas id="stockChart"></canvas>
+</div>
+
+<div id="ai-tutor">
+  <h3>Ask AI Tutor about stocks:</h3>
+  <textarea id="aiInput" placeholder="Type your question..."></textarea>
+  <button onclick="askAI()">Ask</button>
+  <div id="aiResponse" style="margin-top:10px;"></div>
+</div>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const API_KEY = 'd691431r01qs7u9kbl9gd691431r01qs7u9kbla0'; // Replace with your API key
+const AI_KEY = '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'; // Replace with your OpenAI API key
+
+// Fetch top US stocks (example)
+async function fetchStocks() {
+  const res = await fetch(`https://finnhub.io/api/v1/stock/symbol?exchange=US&token=${API_KEY}`);
+  const data = await res.json();
+  displayStocks(data.slice(0,50)); // show first 50 for demo
+}
+
+function displayStocks(stocks) {
+  const container = document.getElementById('stocks');
+  stocks.forEach(stock => {
+    const card = document.createElement('div');
+    card.className = 'stock-card';
+    card.textContent = `${stock.symbol}`;
+    card.onclick = () => showChart(stock.symbol);
+    container.appendChild(card);
+  });
+}
+
+// Show chart for a stock
+let chart;
+async function showChart(symbol) {
+  const res = await fetch(`https://finnhub.io/api/v1/stock/candle?symbol=${symbol}&resolution=D&from=${Math.floor(Date.now()/1000 - 30*24*3600)}&to=${Math.floor(Date.now()/1000)}&token=${API_KEY}`);
+  const data = await res.json();
+  if(data.s.length === 0) return alert('No data for this stock');
+  const ctx = document.getElementById('stockChart').getContext('2d');
+  const labels = data.t.map(t => new Date(t*1000).toLocaleDateString());
+  const prices = data.c;
+
+  if(chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: symbol,
+        data: prices,
+        borderColor: 'blue',
+        backgroundColor: 'rgba(0,0,255,0.1)',
+        tension:0.1
+      }]
+    }
+  });
+}
+
+// Ask AI tutor
+async function askAI() {
+  const question = document.getElementById('aiInput').value;
+  if(!question) return;
+  const res = await fetch('https://api.openai.com/v1/chat/completions',{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'Authorization': `Bearer ${AI_KEY}`
+    },
+    body: JSON.stringify({
+      model:'gpt-4',
+      messages:[{role:'user', content: question}]
+    })
+  });
+  const data = await res.json();
+  const answer = data.choices[0].message.content;
+  document.getElementById('aiResponse').innerText = answer;
+}
+
+// Initialize
+fetchStocks();
+</script>
+</body>
+</html>
